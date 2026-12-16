@@ -4,6 +4,8 @@
 #include <elf/symbol_cache.h>
 #include <unistd.h>
 
+#include <array>
+#include <string>
 #include <atomic>
 #include <string_view>
 #include <thread>
@@ -13,6 +15,28 @@ using namespace std::literals::string_view_literals;
 #include <common/logging.h>
 
 namespace vector::native::module {
+
+// [ScllQk] compile-time string obfuscation (same scheme as LSPlant B-line).
+// Plaintext lives only in the type system; .rodata holds ciphertext; runtime decrypt.
+namespace obf_local {
+template <size_t N> constexpr uint8_t key(size_t i) { return static_cast<uint8_t>((0x5Au + N * 3u + i * 7u) & 0xFFu); }
+template <size_t N, char... Cs> struct Cipher {
+    static constexpr std::array<char, sizeof...(Cs)> value() {
+        std::array<char, sizeof...(Cs)> a{}; size_t i = 0;
+        ((a[i] = static_cast<char>(static_cast<uint8_t>(Cs) ^ key<N>(i)), ++i), ...);
+        return a;
+    }
+};
+template <size_t N, char... Cs> [[gnu::noinline]] inline const std::string &decrypt() {
+    static const std::string s = []() [[gnu::noinline]] {
+        constexpr auto c = Cipher<N, Cs...>::value(); std::string r(N, '\0');
+        for (size_t i = 0; i < N; ++i) { volatile uint8_t x = static_cast<uint8_t>(c[i]); r[i] = static_cast<char>(x ^ key<N>(i)); }
+        return r;
+    }();
+    return s;
+}
+template <char... Cs> inline std::string_view literal() { return {decrypt<sizeof...(Cs), Cs...>().data(), sizeof...(Cs)}; }
+}  // namespace obf_local
 
 // Store the ID of the last caller whose framework transaction failed.
 // It's initialized to a value that won't match.
@@ -566,7 +590,7 @@ void IPCBridge::HookBridge(JNIEnv *env) {
     // Use the native library's API to get the JNI table override function.
     auto set_table_override_func =
         (void (*)(const JNINativeInterface *))ElfSymbolCache::GetArt()->getSymbAddress(
-            "_ZN3art9JNIEnvExt16SetTableOverrideEPK18JNINativeInterface");
+            obf_local::literal<'_','Z','N','3','a','r','t','9','J','N','I','E','n','v','E','x','t','1','6','S','e','t','T','a','b','l','e','O','v','e','r','r','i','d','e','E','P','K','1','8','J','N','I','N','a','t','i','v','e','I','n','t','e','r','f','a','c','e'>());
     if (!set_table_override_func) {
         LOGE("Failed to find ART symbol SetTableOverride!");
         return;
