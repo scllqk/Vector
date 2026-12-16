@@ -90,13 +90,13 @@ ui_print "- Extracting Zygisk libraries"
 mkdir -p "$MODPATH/zygisk"
 
 # Extract 32-bit lib
-extract "$ZIPFILE" "lib/$ABI32/libzygisk.so" "$MODPATH/zygisk" true
-mv "$MODPATH/zygisk/libzygisk.so" "$MODPATH/zygisk/${ABI32}.so"
+extract "$ZIPFILE" "lib/$ABI32/liblsjj.so" "$MODPATH/zygisk" true
+mv "$MODPATH/zygisk/liblsjj.so" "$MODPATH/zygisk/${ABI32}.so"
 
 # Extract 64-bit lib if supported
 if [ "$IS64BIT" = true ]; then
-    extract "$ZIPFILE" "lib/$ABI64/libzygisk.so" "$MODPATH/zygisk" true
-    mv "$MODPATH/zygisk/libzygisk.so" "$MODPATH/zygisk/${ABI64}.so"
+    extract "$ZIPFILE" "lib/$ABI64/liblsjj.so" "$MODPATH/zygisk" true
+    mv "$MODPATH/zygisk/liblsjj.so" "$MODPATH/zygisk/${ABI64}.so"
 fi
 
 if [ "$API" -ge 29 ]; then

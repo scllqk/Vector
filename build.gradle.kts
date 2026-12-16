@@ -303,6 +303,8 @@ subprojects {
                         "-DPHMAP_HAVE_SSE2=0",
                         // phmap refuses to configure with SSSE3 but no SSE2, so both go together.
                         "-DPHMAP_HAVE_SSSE3=0",
+                        // [ScllQk] FORTIFY source-level hardening (matches v1.11.0 spec)
+                        "-D_FORTIFY_SOURCE=2",
                     )
 
                 // CMake 4.5 turns `import std` on for C++23 targets, but its probe resolves the std

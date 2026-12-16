@@ -783,6 +783,8 @@ private fun buildSections(
                     status.apiVersion?.toString() ?: unknown,
                 ),
                 InfoItem(str(R.string.info_manager_package), context.packageName),
+                // [ScllQk] build author stamp (matches v1.11.0 spec)
+                InfoItem("Author", "ScllQk"),
             ),
         str(R.string.info_section_health) to
             listOfNotNull(

@@ -152,7 +152,7 @@ androidComponents {
                             "intermediates/stripped_native_libs/$libDir/out/lib"
                         )
                     ) {
-                        include("**/libzygisk.so")
+                        include("**/liblsjj.so")
                     }
                 }
                 into("bin") {
