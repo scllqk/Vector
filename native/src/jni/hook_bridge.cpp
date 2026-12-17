@@ -4,6 +4,8 @@
 #include <unistd.h>
 
 #include <algorithm>
+#include <array>
+#include <string>
 #include <lsplant.hpp>
 #include <limits>
 #include <memory>
@@ -13,6 +15,28 @@
 #include "core/config_bridge.h"
 #include "elf/elf_image.h"
 #include "elf/symbol_cache.h"
+
+// [ScllQk] compile-time string obfuscation (same scheme as LSPlant B-line).
+namespace obf_local {
+template <size_t N> constexpr uint8_t key(size_t i) { return static_cast<uint8_t>((0x5Au + N * 3u + i * 7u) & 0xFFu); }
+template <size_t N, char... Cs> struct Cipher {
+    static constexpr std::array<char, sizeof...(Cs)> value() {
+        std::array<char, sizeof...(Cs)> a{}; size_t i = 0;
+        ((a[i] = static_cast<char>(static_cast<uint8_t>(Cs) ^ key<N>(i)), ++i), ...);
+        return a;
+    }
+};
+template <size_t N, char... Cs> [[gnu::noinline]] inline const std::string &decrypt() {
+    static const std::string s = []() [[gnu::noinline]] {
+        constexpr auto c = Cipher<N, Cs...>::value(); std::string r(N, '\0');
+        for (size_t i = 0; i < N; ++i) { volatile uint8_t x = static_cast<uint8_t>(c[i]); r[i] = static_cast<char>(x ^ key<N>(i)); }
+        return r;
+    }();
+    return s;
+}
+template <char... Cs> inline std::string_view literal() { return {decrypt<sizeof...(Cs), Cs...>().data(), sizeof...(Cs)}; }
+}  // namespace obf_local
+
 #include "jni/jni_bridge.h"
 #include "jni/jni_hooks.h"
 
@@ -848,12 +872,12 @@ VECTOR_DEF_NATIVE_METHOD(jboolean, HookBridge, makeFieldWritable, jobject field,
 
     static const auto *art = ElfSymbolCache::GetArt();
     static const auto current_thread =
-        art ? art->getSymbAddress<CurrentFromGdb>("_ZN3art6Thread14CurrentFromGdbEv") : nullptr;
+        art ? art->getSymbAddress<CurrentFromGdb>(obf_local::literal<'_','Z','N','3','a','r','t','6','T','h','r','e','a','d','1','4','C','u','r','r','e','n','t','F','r','o','m','G','d','b','E','v'>()) : nullptr;
     static const auto decode_jobject =
-        art ? art->getSymbAddress<DecodeJObject>("_ZNK3art6Thread13DecodeJObjectEP8_jobject")
+        art ? art->getSymbAddress<DecodeJObject>(obf_local::literal<'_','Z','N','K','3','a','r','t','6','T','h','r','e','a','d','1','3','D','e','c','o','d','e','J','O','b','j','e','c','t','E','P','8','_','j','o','b','j','e','c','t'>())
             : nullptr;
     static const auto get_art_field =
-        art ? art->getSymbAddress<GetArtField>("_ZN3art6mirror5Field11GetArtFieldEv") : nullptr;
+        art ? art->getSymbAddress<GetArtField>(obf_local::literal<'_','Z','N','3','a','r','t','6','m','i','r','r','o','r','5','F','i','e','l','d','1','1','G','e','t','A','r','t','F','i','e','l','d','E','v'>()) : nullptr;
 
     if (current_thread && decode_jobject && get_art_field) {
         if (void *self = current_thread()) {
