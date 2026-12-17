@@ -73,13 +73,11 @@ object VectorStartup {
             VectorHookBuilder(it).intercept(LoadedApkCtorHooker)
         }
 
-        // [ScllQk] createAppFactory hook removed (root-cause experiment).
-        // Vector's extra early dispatch at LoadedApk.createAppFactory fires before the
-        // shell's AppComponentFactory unpacker starts; 1.11.0 has no such hook and
-        // dispatches only at createOrUpdateClassLoaderLocked. Removing it aligns the
-        // early-stage timing. SCLDIAG logs retained to verify the hook disappears.
-        // Legacy onPackageLoaded is still dispatched by LoadedApkCreateCLHooker below,
-        // so no module functionality is lost.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            loadedApkClass.declaredMethods
+                .filter { it.name == "createAppFactory" }
+                .forEach { VectorHookBuilder(it).intercept(LoadedApkCreateAppFactoryHooker) }
+        }
 
         loadedApkClass.declaredMethods
             .filter { it.name == "createOrUpdateClassLoaderLocked" }
