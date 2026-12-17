@@ -8,6 +8,10 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 add_subdirectory(${VECTOR_ROOT}/native native)
 
 add_library(${PROJECT_NAME} SHARED module.cpp ipc_bridge.cpp)
+# [ScllQk] version script: only zygisk_module_entry exported, all else local.
+# JNI uses RegisterNatives -> no static Java_* export needed. Matches v1.11.0 (80 vs 2183 syms).
+target_link_options(${PROJECT_NAME} PRIVATE
+    "-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map")
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 
 target_link_libraries(${PROJECT_NAME} native log)

@@ -1,0 +1,10 @@
+/* [ScllQk] Export only the Zygisk entry point, matching v1.11.0's
+ * entry-point-only dynamic symbol table. All JNI is registered via
+ * RegisterNatives (function pointers), so Java_* static exports are
+ * not needed. Dobby/lsplant/internal symbols stay local. */
+{
+    global:
+        zygisk_module_entry;
+    local:
+        *;
+};
