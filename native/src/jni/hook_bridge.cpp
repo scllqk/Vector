@@ -870,19 +870,34 @@ VECTOR_DEF_NATIVE_METHOD(jboolean, HookBridge, makeFieldWritable, jobject field,
     using DecodeJObject = void *(*)(void * /*Thread*/, jobject);  // Thread::DecodeJObject() const
     using GetArtField = void *(*)(void * /*mirror::Field*/);      // mirror::Field::GetArtField()
 
-    static const auto *art = ElfSymbolCache::GetArt();
-    static const auto current_thread =
-        art ? art->getSymbAddress<CurrentFromGdb>(obf_local::literal<'_','Z','N','3','a','r','t','6','T','h','r','e','a','d','1','4','C','u','r','r','e','n','t','F','r','o','m','G','d','b','E','v'>()) : nullptr;
-    static const auto decode_jobject =
-        art ? art->getSymbAddress<DecodeJObject>(obf_local::literal<'_','Z','N','K','3','a','r','t','6','T','h','r','e','a','d','1','3','D','e','c','o','d','e','J','O','b','j','e','c','t','E','P','8','_','j','o','b','j','e','c','t'>())
-            : nullptr;
-    static const auto get_art_field =
-        art ? art->getSymbAddress<GetArtField>(obf_local::literal<'_','Z','N','3','a','r','t','6','m','i','r','r','o','r','5','F','i','e','l','d','1','1','G','e','t','A','r','t','F','i','e','l','d','E','v'>()) : nullptr;
+    // Resolve ART helper symbols once, then drop the long-lived libart.so mmap held by the
+    // symbol cache. Only the plain function addresses are needed afterwards. Keeping the
+    // MAP_SHARED libart.so mapping resident makes iJiami's packer mprotect the whole file RWX
+    // and crash on EACCES, so it must not outlive symbol resolution (mirrors LSPosed 1.11.0).
+    struct ArtFieldHelpers {
+        CurrentFromGdb current_thread = nullptr;
+        DecodeJObject decode_jobject = nullptr;
+        GetArtField get_art_field = nullptr;
+    };
+    static const auto helpers = []() -> ArtFieldHelpers {
+        ArtFieldHelpers h;
+        const auto *art = ElfSymbolCache::GetArt();
+        if (art) {
+            h.current_thread =
+                art->getSymbAddress<CurrentFromGdb>(obf_local::literal<'_','Z','N','3','a','r','t','6','T','h','r','e','a','d','1','4','C','u','r','r','e','n','t','F','r','o','m','G','d','b','E','v'>());
+            h.decode_jobject =
+                art->getSymbAddress<DecodeJObject>(obf_local::literal<'_','Z','N','K','3','a','r','t','6','T','h','r','e','a','d','1','3','D','e','c','o','d','e','J','O','b','j','e','c','t','E','P','8','_','j','o','b','j','e','c','t'>());
+            h.get_art_field =
+                art->getSymbAddress<GetArtField>(obf_local::literal<'_','Z','N','3','a','r','t','6','m','i','r','r','o','r','5','F','i','e','l','d','1','1','G','e','t','A','r','t','F','i','e','l','d','E','v'>());
+            ElfSymbolCache::ClearCache(art);
+        }
+        return h;
+    }();
 
-    if (current_thread && decode_jobject && get_art_field) {
-        if (void *self = current_thread()) {
-            if (void *field_obj = decode_jobject(self, field)) {
-                return clear_final_at(reinterpret_cast<uintptr_t>(get_art_field(field_obj)))
+    if (helpers.current_thread && helpers.decode_jobject && helpers.get_art_field) {
+        if (void *self = helpers.current_thread()) {
+            if (void *field_obj = helpers.decode_jobject(self, field)) {
+                return clear_final_at(reinterpret_cast<uintptr_t>(helpers.get_art_field(field_obj)))
                            ? JNI_TRUE
                            : JNI_FALSE;
             }

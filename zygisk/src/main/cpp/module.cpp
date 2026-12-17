@@ -371,6 +371,12 @@ void VectorModule::postAppSpecialize(const zygisk::AppSpecializeArgs *args) {
         LOGE("Framework entry failed in '{}'; this process runs without Xposed.",
              nice_name_str.get());
     }
+    // Release the long-lived libart.so mmap held by the symbol cache. All ART symbols needed
+    // by the hooks have already been resolved into plain addresses during InitArtHooker, so the
+    // mapping is no longer needed. Keeping a MAP_SHARED read-only libart.so mapping resident
+    // makes packers (e.g. iJiami) mprotect the whole file RWX and crash on EACCES.
+    // This mirrors LSPosed 1.11.0's GetArt(true) after the framework entry.
+    ElfSymbolCache::ReleaseArt();
     // Unconditionally: the ART and JNI hooks were installed before the entry ran, and their
     // trampolines point into this library. Letting it be unloaded now would leave them dangling.
     SetAllowUnload(false);
@@ -470,6 +476,9 @@ void VectorModule::postServerSpecialize(const zygisk::ServerSpecializeArgs *args
     } else {
         LOGE("Framework entry failed in system_server; it runs without Xposed.");
     }
+    // Release the long-lived libart.so mmap (see postAppSpecialize): the symbol cache is no
+    // longer needed after all ART symbols were resolved during InitArtHooker.
+    ElfSymbolCache::ReleaseArt();
     // See postAppSpecialize: the hooks outlive a failed entry, so the library must stay.
     SetAllowUnload(false);
 }

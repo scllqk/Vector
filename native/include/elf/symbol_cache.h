@@ -29,6 +29,15 @@ public:
     static const ElfImage *GetArt();
 
     /**
+     * @brief Releases the cached ART ElfImage without recreating it.
+     *
+     * Unlike passing GetArt() to ClearCache(), this never triggers a fresh mmap when the
+     * cache is already empty. Use after ART symbols have been resolved into plain addresses
+     * so no long-lived libart.so mapping remains for packers to mprotect.
+     */
+    static void ReleaseArt();
+
+    /**
      * @brief Gets the cached ElfImage for the Binder library (libbinder.so).
      * @return A const pointer to the ElfImage, or nullptr if it could not be loaded.
      */

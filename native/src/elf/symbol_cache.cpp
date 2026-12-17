@@ -41,6 +41,11 @@ const ElfImage *ElfSymbolCache::GetArt() {
     return g_art_image.get();
 }
 
+void ElfSymbolCache::ReleaseArt() {
+    std::lock_guard<std::mutex> lock(g_art_mutex);
+    g_art_image.reset();
+}
+
 const ElfImage *ElfSymbolCache::GetLibBinder() {
     if (g_binder_image) {
         return g_binder_image.get();
